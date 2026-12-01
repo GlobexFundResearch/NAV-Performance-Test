@@ -115,6 +115,7 @@ header {
 .tab-btn:hover { color: var(--text); }
 .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
 .tab-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.tl-short { display: none; }
 .lang-toggle, .seg {
   display: flex; padding: 2px; gap: 2px; background: var(--surface-2); border-radius: 8px;
 }
@@ -612,6 +613,10 @@ tbody tr.compare-row, tbody tr.compare-row:hover { background: var(--accent-bg);
   .tabbar { padding: 0 8px; gap: 0; }
   .tab-btn { padding: 0 8px; font-size: 12.5px; }
   .tab-btn .ico { display: none; }
+  .tl-full { display: none; } .tl-short { display: inline; }
+  .tabbar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; max-width: 100vw; }
+  .tabbar::-webkit-scrollbar { display: none; }
+  .tab-tools { flex-shrink: 0; gap: 6px; padding-left: 6px; }
   .feat-section { margin: 12px 12px 0; }
   .feat-arrows button { display: none; }
   .holiday-page { padding: 12px; }
@@ -969,9 +974,9 @@ body.on-overview-tab #compare-bar { display: none; }
 
 <!-- Tabs -->
 <nav class="tabbar" role="tablist">
-  <button class="tab-btn active" role="tab" data-tab="overview" onclick="switchTab('overview')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span data-i18n="tabOverview">Overview</span></button>
-  <button class="tab-btn" role="tab" data-tab="nav" onclick="switchTab('nav')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span data-i18n="tabNav">NAV Report</span></button>
-  <button class="tab-btn" role="tab" data-tab="holiday" onclick="switchTab('holiday')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span data-i18n="tabHoliday">Fund Holiday Calendar</span></button>
+  <button class="tab-btn active" role="tab" data-tab="overview" onclick="switchTab('overview')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="tl-full" data-i18n="tabOverview">Overview</span><span class="tl-short" data-i18n="tabOverviewS">Overview</span></button>
+  <button class="tab-btn" role="tab" data-tab="nav" onclick="switchTab('nav')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg><span class="tl-full" data-i18n="tabNav">NAV Report</span><span class="tl-short" data-i18n="tabNavS">NAV Report</span></button>
+  <button class="tab-btn" role="tab" data-tab="holiday" onclick="switchTab('holiday')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg><span class="tl-full" data-i18n="tabHoliday">Fund Holiday Calendar</span><span class="tl-short" data-i18n="tabHolidayS">Fund Holiday Calendar</span></button>
   <div class="tab-tools">
     <button type="button" class="jump-btn" onclick="openCmdk()" aria-label="Jump to fund"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="jb-txt" data-i18n="jumpFund">Jump to fund</span><kbd>Ctrl K</kbd></button>
     <div class="lang-toggle" role="group" aria-label="Language">
@@ -1281,6 +1286,7 @@ const I18N = {
     source: 'Source: LSEG Refinitiv Data Platform', version: 'Version 4.1 Beta',
     createdBy: 'Created by GBS Fund Research', funds: 'funds',
     tabOverview: 'Overview', tabNav: 'NAV Report', tabHoliday: 'Fund Holiday Calendar',
+    tabOverviewS: 'Overview', tabNavS: 'NAV', tabHolidayS: 'Holidays',
     glPeriod: 'Top gainers / losers period', mapTitle: 'Risk–return map', mapSub: '{n} funds · 1-year volatility vs 1-year return · dashed lines = median of all funds',
     phGrp: 'Compare groups (max 3)', maxGrp: 'You can pick up to 3 groups', mapFind: 'Find a fund on the map', mapHide: 'Hide funds outside groups',
     mapX: 'Volatility 1Y (%) → more risk', mapY: 'Return 1Y (%)',
@@ -1344,6 +1350,7 @@ const I18N = {
     source: 'แหล่งข้อมูล: LSEG Refinitiv Data Platform', version: 'เวอร์ชัน 4.1 Beta',
     createdBy: 'จัดทำโดย GBS Fund Research', funds: 'กองทุน',
     tabOverview: 'ภาพรวม', tabNav: 'รายงาน NAV', tabHoliday: 'ปฏิทินวันหยุดกองทุน',
+    tabOverviewS: 'ภาพรวม', tabNavS: 'NAV', tabHolidayS: 'วันหยุด',
     glPeriod: 'ช่วงเวลาของผลตอบแทนสูงสุด / ต่ำสุด', mapTitle: 'แผนที่ความเสี่ยงกับผลตอบแทน', mapSub: '{n} กองทุน · ความผันผวน 1 ปี เทียบผลตอบแทน 1 ปี · เส้นประ = ค่ากลางของทุกกอง',
     phGrp: 'เลือกกลุ่มเพื่อเทียบ (สูงสุด 3)', maxGrp: 'เลือกได้สูงสุด 3 กลุ่ม', mapFind: 'ค้นหากองบนกราฟ', mapHide: 'ซ่อนกองนอกกลุ่ม',
     mapX: 'ความผันผวน 1Y (%) → เสี่ยงมากขึ้น', mapY: 'ผลตอบแทน 1Y (%)',
