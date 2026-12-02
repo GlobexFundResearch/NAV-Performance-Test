@@ -661,6 +661,7 @@ tbody tr.compare-row, tbody tr.compare-row:hover { background: var(--accent-bg);
 .sum-rank { width: 14px; font-size: 11px; color: var(--muted); flex-shrink: 0; }
 .sum-code { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .sum-val { font-variant-numeric: tabular-nums; font-weight: 500; flex-shrink: 0; }
+.sum-since { flex-shrink: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sum-empty { font-size: 12px; color: var(--muted); padding: 4px 0; }
 .pos-t { color: var(--pos); } .neg-t { color: var(--neg); } .zero-t { color: var(--muted); }
 
@@ -1306,7 +1307,7 @@ const I18N = {
     maintTitle: "Sorry, we're updating the data", maintSub: "We'll be back shortly",
     phTypes: 'All Types', phStyles: 'All Styles', phCls: 'All Classifications', phHL: 'All Highlights', phFH: 'All Fund Holiday',
     nSelected: '{n} selected',
-    hlRec: 'Recommended', hlMon: 'Monthly Pick',
+    hlRec: 'Recommended', hlMon: 'Monthly Pick', recSince: 'since {d}', recSinceTip: 'Recommended since {d}',
     fhToday: 'Closed today ({d})', fhNext: 'Closed next business day ({d})',
     fhWeek: 'Closed this week ({d})', fhNextWeek: 'Closed next week ({d})',
     badgeToday: 'Closed today ({d})', badgeNext: 'Closed next business day ({d})',
@@ -1370,7 +1371,7 @@ const I18N = {
     maintTitle: 'ขออภัย กำลังอยู่ระหว่างการ Update ข้อมูล', maintSub: 'โดยเราจะกลับมาในเร็ว ๆ นี้',
     phTypes: 'ทุกประเภท', phStyles: 'ทุกสไตล์', phCls: 'ทุกกลุ่มกองทุน', phHL: 'ทุกไฮไลต์', phFH: 'วันหยุดกองทุนทั้งหมด',
     nSelected: 'เลือก {n} รายการ',
-    hlRec: 'กองทุนแนะนำ', hlMon: 'กองทุนเด่นประจำเดือน',
+    hlRec: 'กองทุนแนะนำ', hlMon: 'กองทุนเด่นประจำเดือน', recSince: 'ตั้งแต่ {d}', recSinceTip: 'แนะนำตั้งแต่ {d}',
     fhToday: 'กองทุนที่หยุดในวันนี้ ({d})', fhNext: 'กองทุนที่หยุดในวันทำการถัดไป ({d})',
     fhWeek: 'กองทุนที่หยุดในสัปดาห์นี้ ({d})', fhNextWeek: 'กองทุนที่หยุดในสัปดาห์หน้า ({d})',
     badgeToday: 'กองทุนที่หยุดในวันนี้ ({d})', badgeNext: 'กองทุนนี้หยุดในวันทำการถัดไป ({d})',
@@ -1529,27 +1530,58 @@ function normCode(s) {
 }
 // Recommend / Monthly Pick lists are loaded live from Fund_data/recommend.txt and Fund_data/monthly_pick.txt
 // (one fund code per line, '#' for comments) so they can be edited without touching this file.
+// A line may also carry the date the fund was first recommended, after | or a comma or a tab:
+//   KT-FINANCE-A | 2026-11-15      or      KT-FINANCE-A | 15/11/2026   (Thai year 2569 also works)
 let RECOMMEND_CODES = new Set();
 let MONTHLY_CODES = new Set();
-async function loadCodeList(file) {
+let RECOMMEND_SINCE = new Map();   // normalised code -> 'YYYY-MM-DD'
+function parseSinceDate(s) {
+  if (!s) return null;
+  s = s.trim();
+  let m, y, mo, d;
+  if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/))) [, y, mo, d] = m;
+  else if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))) [, d, mo, y] = m;
+  else return null;
+  y = +y; mo = +mo; d = +d;
+  if (y > 2400) y -= 543; // Buddhist-era year
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+// Returns Map(code -> date or null)
+async function loadCodeMap(file) {
+  const out = new Map();
   try {
     const res = await fetch(file + '?t=' + Date.now());
     if (!res.ok) throw new Error();
     const text = await res.text();
-    return new Set(
-      text.split('\n')
-        .map(l => l.trim())
-        .filter(l => l && !l.startsWith('#'))
-        .map(normCode)
-    );
-  } catch { return new Set(); }
+    text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).forEach(l => {
+      const [code, date] = l.split(/\s*[|,\t]\s*/);
+      const key = normCode(code || '');
+      if (!key) return;
+      const iso = parseSinceDate(date);
+      if (date && !iso) console.warn(`${file}: can't read the date "${date}" for ${code}`);
+      out.set(key, iso);
+    });
+  } catch {}
+  return out;
 }
+async function loadCodeList(file) { return new Set((await loadCodeMap(file)).keys()); }
 async function loadHighlightLists() {
-  [RECOMMEND_CODES, MONTHLY_CODES] = await Promise.all([
-    loadCodeList('Fund_data/recommend.txt'),
+  const [rec, mon] = await Promise.all([
+    loadCodeMap('Fund_data/recommend.txt'),
     loadCodeList('Fund_data/monthly_pick.txt')
   ]);
+  RECOMMEND_SINCE = rec;
+  RECOMMEND_CODES = new Set(rec.keys());
+  MONTHLY_CODES = mon;
 }
+// Earliest "recommended since" date across a fund's codes ("A / B / C")
+function recSinceOf(code) {
+  const dates = (code || '').split('/').map(t => RECOMMEND_SINCE.get(normCode(t))).filter(Boolean).sort();
+  return dates[0] || null;
+}
+function fmtSinceShort(iso) { return dtf({ day: 'numeric', month: 'short', year: '2-digit' }).format(new Date(iso)); }
 function checkHL(code, set) {
   if (!code) return false;
   return code.split('/').some(t => { const k = normCode(t); return k && set.has(k); });
@@ -2380,6 +2412,7 @@ async function load() {
       ...f,
       thematic:   getThematic(f.mutual_fund),
       recommend:  checkHL(f.mutual_fund, RECOMMEND_CODES),
+      recSince:   recSinceOf(f.mutual_fund),
       monthly:    checkHL(f.mutual_fund, MONTHLY_CODES),
       holiday:    getHolidayCaution(f.mutual_fund)
     }));
@@ -2744,10 +2777,11 @@ function navTxt(v) {
 function fundById(id) { return allFunds.find(f => f.id === id); }
 
 // ── Summary tiles ──
-function sumRow(f, rank, val, tag) {
+function sumRow(f, rank, val, tag, since) {
   return `<button type="button" class="sum-row" data-pick="${escAttr(f.id)}">
     ${rank ? `<span class="sum-rank">${rank}</span>` : ''}
     <span class="sum-code" title="${escAttr(f.fund_name || '')}">${esc(f.mutual_fund)}</span>
+    ${since ? `<span class="sum-since" title="${escAttr(t('recSinceTip', { d: fmtDate(since) }))}">${esc(fmtSinceShort(since))}</span>` : ''}
     <span class="sum-val ${pctCls(val)}">${pctTxt(val)}${tag ? `<span class="sum-tag">${tag}</span>` : ''}</span>
   </button>`;
 }
@@ -2772,14 +2806,14 @@ function renderFeatureCards() {
   const byCode = (a, b) => (a.mutual_fund || '').localeCompare(b.mutual_fund || '');
   const rec = allFunds.filter(f => f.recommend).sort(byCode);
   const mon = allFunds.filter(f => f.monthly).sort(byCode);
-  const fill = (id, list, ranked, vf, tf) => {
+  const fill = (id, list, ranked, vf, tf, sf) => {
     document.getElementById(id).innerHTML = list.length
-      ? list.map((f, i) => sumRow(f, ranked ? i + 1 : 0, vf(f), tf(f))).join('')
+      ? list.map((f, i) => sumRow(f, ranked ? i + 1 : 0, vf(f), tf(f), sf ? sf(f) : null)).join('')
       : `<div class="sum-empty">${t('sumNone')}</div>`;
   };
   fill('sum-gain-list', gain, true, gv, gt);
   fill('sum-loss-list', loss, true, gv, gt);
-  fill('sum-rec-list', rec, false, val, tag);
+  fill('sum-rec-list', rec, false, val, tag, f => f.recSince);
   fill('sum-mon-list', mon, false, val, tag);
   document.getElementById('sum-rec-n').textContent = `(${rec.length})`;
   document.getElementById('sum-mon-n').textContent = `(${mon.length})`;
@@ -2851,7 +2885,7 @@ function renderDetail() {
     box.innerHTML = `<div class="fd-empty"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>${t('fdPick')}</div>`;
     return;
   }
-  const badges = (f.recommend ? `<span class="hl-badge rec-badge">${t('hlRec')}</span>` : '') +
+  const badges = (f.recommend ? `<span class="hl-badge rec-badge">${t('hlRec')}${f.recSince ? ` · ${t('recSince', { d: fmtDate(f.recSince) })}` : ''}</span>` : '') +
                  (f.monthly ? `<span class="hl-badge mon-badge">${t('hlMon')}</span>` : '') + fmtHoliday(f.holiday);
   const bars = PERIODS.map(p => {
     const v = f[p];
